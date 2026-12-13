@@ -1,0 +1,34 @@
+# =============================================================================
+# NestJS 后端镜像（build.context = 项目根，dockerfile = deploy/docker/Dockerfile.nestjs）
+# -----------------------------------------------------------------------------
+# 构建上下文为项目根目录（compose 中 context: ..），因此可 COPY backend/nestjs。
+# 多阶段构建：构建阶段 npm install + prisma generate + nest build，
+# 运行阶段仅保留 dist / node_modules / prisma。
+# =============================================================================
+FROM node:20-alpine AS build
+WORKDIR /app
+# 依赖优先（利用层缓存）
+COPY backend/nestjs/package*.json ./
+RUN npm ci --no-audit --no-fund
+# 业务代码
+COPY backend/nestjs/ ./
+# 生成 Prisma Client（仅需 schema，无需数据库连接）
+RUN npx prisma generate
+RUN npm run build
+
+FROM node:20-alpine
+WORKDIR /app
+ENV NODE_ENV=production
+# 运行依赖 + 构建产物
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
+COPY --from=build /app/prisma ./prisma
+COPY --from=build /app/package*.json ./
+# 确保运行期 Prisma Client 可用（schema 已在 prisma/，client 在 node_modules/.prisma）
+RUN npx prisma generate || true
+# 健康检查用 curl
+RUN apk add --no-cache curl
+EXPOSE 3000
+# 生产入口：启动前先套用尚未应用的迁移（幂等），再起服务；
+# 容器内环境由 compose 注入（DATABASE_URL / JWT_SECRET 等）
+CMD ["sh", "-c", "npx prisma migrate deploy && node dist/main.js"]

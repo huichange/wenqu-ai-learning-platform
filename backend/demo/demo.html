@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 学习平台 · 师生关联与教学闭环演示</title>
+<style>
+  :root{
+    --accent:#A24B2B; --accent-d:#248a62;
+    --src-org:#A24B2B; --src-teacher:#B8935A; --src-mine:#6B5B8A; --src-ai:#4A6B8A;
+    --paper:#F6F1E6; --card:#FFFCF5; --line:#E8DFC9; --ink:#3E382C; --muted:#8B826F;
+    --danger:#B4543A;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--paper); color:var(--ink);
+    font-family:"PingFang SC","Microsoft YaHei","Hiragino Sans GB",system-ui,sans-serif;
+    line-height:1.6; overflow-x:hidden;
+    background-image:radial-gradient(rgba(120,105,70,.05) 1px,transparent 1px);
+    background-size:18px 18px;
+  }
+  .wrap{max-width:980px;margin:0 auto;padding:18px 14px 48px;}
+  header{padding:10px 4px 18px;}
+  header h1{font-size:22px;margin:0 0 6px;color:var(--accent-d);}
+  header p{margin:0;color:var(--muted);font-size:13px;}
+  .card{
+    background:var(--card); border:1px solid var(--line); border-radius:14px;
+    padding:16px 18px; margin-bottom:16px; box-shadow:0 2px 10px rgba(90,78,50,.06);
+    max-width:100%;
+  }
+  .card h2{font-size:16px;margin:0 0 12px;padding-left:10px;border-left:4px solid var(--accent);color:var(--accent-d);}
+  .card h3{font-size:14px;margin:16px 0 8px;color:var(--ink);}
+  .hidden{display:none;}
+  .hint{font-size:12px;color:var(--muted);margin:4px 0;word-break:break-word;}
+  .hint2{font-size:12px;color:var(--accent-d);background:#EEF8F2;border-radius:8px;padding:6px 10px;margin:6px 0;}
+  .muted{color:var(--muted);font-size:12px;}
+  code{background:#F0EADD;border-radius:4px;padding:1px 5px;font-size:12px;word-break:break-all;}
+  .err{color:var(--danger);font-size:13px;}
+  .ok{color:var(--accent-d);background:#EAF7F0;border:1px solid #BFE6D2;border-radius:8px;padding:8px 12px;font-size:13px;margin-bottom:10px;}
+  .ok-text{color:var(--accent-d);}
+  .idem{color:var(--src-teacher);}
+
+  /* 登录 */
+  .row{margin:10px 0;}
+  .row>label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px;}
+  .btns{display:flex;flex-wrap:wrap;gap:8px;}
+  button{
+    font-family:inherit;cursor:pointer;border:1px solid var(--line);border-radius:9px;
+    background:#fff;color:var(--ink);padding:8px 12px;font-size:13px;line-height:1.3;
+    transition:transform .08s ease,box-shadow .08s ease;
+  }
+  button:hover{box-shadow:0 2px 8px rgba(47,174,124,.22);}
+  button:active{transform:translateY(1px);}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;}
+  button.danger{background:#fff;border-color:var(--danger);color:var(--danger);}
+  .acct{display:flex;flex-direction:column;align-items:flex-start;min-width:118px;}
+  .acct small{color:var(--muted);font-size:11px;margin-top:2px;}
+  .form-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;}
+  input,select,textarea{
+    font-family:inherit;font-size:13px;color:var(--ink);background:#fff;
+    border:1px solid var(--line);border-radius:9px;padding:8px 10px;max-width:100%;
+  }
+  input,select{min-height:38px;}
+  textarea{width:100%;min-height:72px;resize:vertical;}
+  .form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+  .form label{display:block;font-size:12px;color:var(--muted);margin-bottom:4px;}
+  .form .full{grid-column:1/-1;}
+  .form input,.form select,.form textarea{width:100%;}
+
+  /* 身份条 */
+  #identityBar{background:linear-gradient(100deg,#FFFDF7,#F1F8F3);font-size:13px;}
+
+  /* chip 四色 */
+  .chip{display:inline-block;color:#fff;border-radius:999px;padding:1px 9px;font-size:11px;margin:0 4px 4px 0;white-space:nowrap;}
+  .legend{margin-bottom:8px;}
+  .dot{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:middle;margin:0 3px;}
+  .tag{display:inline-block;background:#F0EADD;border-radius:6px;padding:1px 7px;font-size:11px;color:var(--muted);margin-right:4px;}
+  .kp{display:inline-block;background:#F1F6F2;border:1px solid #D9E9DE;color:var(--accent-d);border-radius:999px;padding:2px 10px;font-size:12px;margin:0 6px 6px 0;}
+
+  .brand-name{font-size:18px;font-weight:700;color:var(--accent-d);}
+  .brand-slogan{font-size:13px;color:var(--ink);margin:2px 0 6px;}
+  .brand-meta{font-size:12px;color:var(--muted);margin:2px 0;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .tree-course{border-left:3px solid var(--src-org);padding:2px 0 2px 10px;margin:8px 0;}
+  .tree-title{font-size:13px;font-weight:600;}
+  .tree-course ul{margin:4px 0 0;padding-left:20px;font-size:12px;color:var(--muted);}
+  .mat,.rem,.sug,.plan,.cons{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:8px 0;background:#FFFEFB;word-break:break-word;}
+  .mat-head,.sug-head{font-size:13px;}
+  .mat-body{font-size:12px;color:#5C5545;margin:6px 0;line-height:1.7;}
+  .mat-meta{font-size:11px;color:var(--muted);}
+  .reason{font-size:12px;color:#5C5545;margin:4px 0;}
+  .cons{background:#FFF9F2;}
+  .adopt-tip{font-size:12px;margin-left:8px;}
+
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:10px 0;}
+  .kpi{background:#F4F8F3;border:1px solid #DDEBDF;border-radius:10px;padding:10px;text-align:center;}
+  .kpi b{display:block;font-size:20px;color:var(--accent-d);word-break:break-all;}
+  .kpi span{font-size:11px;color:var(--muted);}
+  .privacy{font-size:12px;color:var(--accent-d);background:#EAF7F0;border-radius:8px;padding:8px 10px;margin-top:8px;}
+
+  pre#log{
+    background:#2B2720;color:#EDE6D5;border-radius:10px;padding:12px;font-size:11.5px;
+    max-height:300px;overflow:auto;white-space:pre-wrap;word-break:break-word;margin:0;
+  }
+  #toast{
+    position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(20px);
+    background:#2B2720;color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;
+    opacity:0;pointer-events:none;transition:.25s;z-index:9;max-width:90vw;text-align:center;
+  }
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+  @media (max-width:640px){
+    .grid2{grid-template-columns:1fr;}
+    .form{grid-template-columns:1fr;}
+    .wrap{padding:12px 10px 40px;}
+    .card{padding:13px 12px;}
+    header h1{font-size:19px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>AI 学习平台 · 师生关联与教学闭环 · 零依赖演示</h1>
+    <p>数据来自 <code>GET /api/bootstrap</code> 等接口；纯原生 HTML/CSS/JS · fetch 调用 · 无第三方依赖 · 请通过 <code>http://127.0.0.1:8899/demo.html</code> 打开。</p>
+  </header>
+
+  <!-- 身份 -->
+  <section class="card" id="identityBar">当前未登录，请在下方选择身份登录。</section>
+
+  <!-- 登录 -->
+  <section class="card">
+    <h2>1 · 选择身份登录</h2>
+    <div class="hint">统一口令 <code>trial2026</code>。点击任一账号即「一键填入」输入框并自动登录；也可手动输入后点「登录」。</div>
+    <div class="row">
+      <label>三组机构试用账号（一键填入）</label>
+      <div class="btns" id="trialBtns"></div>
+    </div>
+    <div class="row">
+      <label>老师 / 学生账号快捷切换</label>
+      <div class="btns" id="roleBtns"></div>
+    </div>
+    <div class="form-row">
+      <input id="fUser" placeholder="账号，如 qihang-demo" autocomplete="off">
+      <input id="fPwd" type="password" placeholder="口令 trial2026">
+      <button class="primary" id="btnLogin">登录</button>
+    </div>
+  </section>
+
+  <!-- 我的机构资料 -->
+  <section class="card" id="orgCard">
+    <h2>2 · 我的机构资料</h2>
+    <div class="legend" id="chipLegend"></div>
+    <div class="hint">来源 chip 四色：机构资料砖红 / 老师辅导暗金 / 你的资料灰紫 / AI 生成灰蓝（来自 <code>bootstrap.source_chips</code>）。</div>
+    <div id="brand"></div>
+    <div class="grid2">
+      <div><h3>课程树</h3><div id="courseTree"></div></div>
+      <div><h3>知识点</h3><div id="kpList"></div></div>
+    </div>
+    <h3>讲义 / 知识点资料</h3>
+    <div id="matList"></div>
+    <h3>题库概览</h3>
+    <div id="qList"></div>
+  </section>
+
+  <!-- 老师端 -->
+  <section class="card hidden" id="teacherCard">
+    <h2>3 · 老师端 · 发布重点</h2>
+    <div class="form">
+      <div><label>班级（扇出范围）</label><select id="fClass"></select></div>
+      <div><label>类型</label>
+        <select id="fType">
+          <option value="error_prone">易错 error_prone</option>
+          <option value="must_read">必看 must_read</option>
+          <option value="forbidden">禁做 forbidden</option>
+          <option value="plan_adjust">调整计划 plan_adjust</option>
+        </select>
+      </div>
+      <div><label>知识点</label><select id="fKp"></select></div>
+      <div><label>优先级</label>
+        <select id="fPrio"><option value="P1">P1</option><option value="P0">P0</option><option value="P2">P2</option></select>
+      </div>
+      <div><label>期限（演示后端 expire_at 固定 7 天，此字段仅作展示）</label><input type="date" id="fDue"></div>
+      <div class="full"><label>重点内容 content</label><textarea id="fContent" placeholder="例如：易错，把『实践是认识的来源』与『实践是检验真理的唯一标准』混用……"></textarea></div>
+      <div class="full"><button class="primary" id="btnPublish">发布重点并扇出</button></div>
+    </div>
+    <div id="publishResult"></div>
+
+    <h2>班级学情看板 <button id="btnDash">刷新看板</button></h2>
+    <div class="hint">仅返回聚合数字 + 脱敏学生名，不含学生私人笔记 / 计划原文。</div>
+    <div id="dashResult"></div>
+  </section>
+
+  <!-- 学生端 -->
+  <section class="card hidden" id="studentCard">
+    <h2>3 · 学生端 · 收件箱 <button id="btnInbox">刷新收件箱</button></h2>
+    <div id="reminderList"></div>
+    <div id="sugList"></div>
+    <h2>我的计划表 <button id="btnPlan">刷新计划表</button></h2>
+    <div class="hint">对同一条建议重复点「纳入计划」可验证幂等：第二次返回 <code>already=true</code>，计划条数不变。</div>
+    <div id="planList"></div>
+  </section>
+
+  <!-- 越权测试 -->
+  <section class="card">
+    <h2>4 · 跨机构越权测试</h2>
+    <div class="hint">用当前 A 机构 token 直接访问 B 机构资料，并调用 <code>POST /api/admin/try-cross-tenant</code>；页面明确显示两次均 <b>403</b> 及可解释 <code>constraints[]</code>。</div>
+    <button class="danger" id="btnCross">执行跨机构越权测试</button>
+    <div id="crossResult"></div>
+  </section>
+
+  <!-- 日志 -->
+  <section class="card">
+    <h2>操作日志（请求 / 响应）</h2>
+    <pre id="log"></pre>
+  </section>
+</div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+let TOKEN = null, ME = null, TENANT = null, BOOT = null, CHIPS = {};
+
+const ACCOUNTS = [
+  {g:'trial', u:'qihang-demo',    l:'启航体验账号', t:'启航考研·马原'},
+  {g:'trial', u:'wendu-demo',     l:'文都体验账号', t:'文都教育·政治'},
+  {g:'trial', u:'self-demo',      l:'自学体验账号', t:'个人自学'},
+  {g:'role',  u:'teacher-qihang', l:'张启明老师',   t:'启航考研·马原'},
+  {g:'role',  u:'teacher-wendu',  l:'李文都老师',   t:'文都教育·政治'},
+  {g:'role',  u:'stu-qihang-01',  l:'李同学',       t:'启航考研·马原'},
+  {g:'role',  u:'stu-wendu-01',   l:'王同学',       t:'文都教育·政治'},
+];
+// 各机构「另一家机构」的真实资料 id（与 server.py MATERIALS 一致）
+const CROSS = {
+  't-qihang': {target:'t-wendu',  mid:'wd-m01', name:'文都教育·政治'},
+  't-wendu':  {target:'t-qihang', mid:'qh-m01', name:'启航考研·马原'},
+  't-self':   {target:'t-qihang', mid:'qh-m01', name:'启航考研·马原'},
+};
+
+function esc(s){
+  if(s===null||s===undefined) return '';
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function roleName(r){ return ({org_trial:'机构试用',teacher:'老师',student:'学生'})[r] || r; }
+function toast(m){
+  log('提示', m);
+  const t=$('toast'); t.textContent=m; t.classList.add('show');
+  clearTimeout(t._tm); t._tm=setTimeout(()=>t.classList.remove('show'),2600);
+}
+function log(title, obj){
+  const pre=$('log');
+  const tm=new Date().toLocaleTimeString('zh-CN',{hour12:false});
+  pre.textContent += '\n['+tm+'] '+title+'\n'+JSON.stringify(obj,null,2)+'\n';
+  pre.scrollTop=pre.scrollHeight;
+}
+/* 发布平台反代会覆盖 Authorization / X-Token，故同一 token 多通道冗余发送；
+   服务端逐个验签择优。tenant_id 仍只从验签通过的 token 解析（红线不变）。 */
+async function api(method, path, body){
+  const opt={method:method,headers:{'Content-Type':'application/json'}};
+  if(TOKEN){
+    opt.headers['Authorization']='Bearer '+TOKEN;
+    opt.headers['X-Demo-Session']=TOKEN;
+    opt.headers['X-Session-Token']=TOKEN;
+    opt.headers['X-Token']=TOKEN;
+    path += (path.indexOf('?')>=0?'&':'?')+'_tk='+encodeURIComponent(TOKEN);
+    try{document.cookie='demo_session='+encodeURIComponent(TOKEN)+
+        '; path=/; max-age=604800; SameSite=Lax';}catch(e){}
+  }
+  if(body!==undefined && body!==null) opt.body=JSON.stringify(body);
+  try{
+    const r=await fetch(path,opt);
+    let d={}; try{ d=await r.json(); }catch(e){ d={raw:'非 JSON 响应'}; }
+    return {status:r.status,data:d};
+  }catch(e){ return {status:0,data:{error:'NETWORK',message:String(e)}}; }
+}
+function chip(key){
+  const c=CHIPS[key];
+  if(!c) return '';
+  return '<span class="chip" style="background:'+esc(c.color)+'">'+esc(c.label)+'</span>';
+}
+
+/* ---------- 登录 / 身份 ---------- */
+function accountBtn(a){
+  return '<button class="acct" data-user="'+esc(a.u)+'">'+esc(a.l)+'<small>'+esc(a.t)+'</small></button>';
+}
+$('trialBtns').innerHTML=ACCOUNTS.filter(a=>a.g==='trial').map(accountBtn).join('');
+$('roleBtns').innerHTML =ACCOUNTS.filter(a=>a.g==='role').map(accountBtn).join('');
+document.querySelectorAll('.acct').forEach(b=>{
+  b.onclick=()=>{
+    $('fUser').value=b.dataset.user;
+    $('fPwd').value='trial2026';
+    doLogin(b.dataset.user,'trial2026');
+  };
+});
+$('btnLogin').onclick=()=>doLogin($('fUser').value.trim(),$('fPwd').value);
+
+async function doLogin(username,password){
+  const r=await api('POST','/api/login',{username:username,password:password});
+  log('登录 '+username+' -> HTTP '+r.status,r.data);
+  if(r.status!==200 || !r.data.ok){ toast('登录失败：'+(r.data.message||r.status)); return; }
+  TOKEN=r.data.token; ME=r.data.user; TENANT=r.data.tenant;
+  $('identityBar').innerHTML =
+    '当前身份：<b>'+esc(ME.display_name)+'</b> · 角色 <b>'+esc(roleName(ME.role))+'</b> · '+
+    '所属机构 <b>'+esc(TENANT.name)+'</b>（<code>'+esc(TENANT.tenant_id)+'</code>） · '+
+    '租户唯一事实源 <code>token(auth_session)</code>';
+  await loadBootstrap();
+}
+
+/* ---------- 我的机构资料 ---------- */
+async function loadBootstrap(){
+  const r=await api('GET','/api/bootstrap?tenant_id=t-forged-demo');
+  log('bootstrap -> HTTP '+r.status,{
+    tenant:r.data.tenant, tenant_source:r.data.tenant_source,
+    ignored_query_tenant_id:r.data.ignored_query_tenant_id,
+    courses:(r.data.courses||[]).length, materials:(r.data.materials||[]).length
+  });
+  if(r.status!==200){ toast('bootstrap 失败'); return; }
+  BOOT=r.data; CHIPS=r.data.source_chips||{};
+  $('chipLegend').innerHTML=Object.keys(CHIPS).map(k=>chip(k)).join('');
+  const t=BOOT.tenant||{};
+  $('brand').innerHTML=
+    '<div class="brand-name">'+esc(t.name)+'</div>'+
+    '<div class="brand-slogan">'+esc(t.slogan||'')+'</div>'+
+    '<div class="brand-meta">学科：'+esc(t.subject||'')+' · 届别：'+esc(t.term||'')+
+      ' · 主色 <span class="dot" style="background:'+esc(BOOT.main_accent||'#A24B2B')+'"></span>'+esc(BOOT.main_accent||'')+'</div>'+
+    '<div class="brand-meta">租户来源 <code>'+esc(BOOT.tenant_source)+'</code> ｜ 伪造 tenant_id 被忽略并回显 <code>'+
+      esc(JSON.stringify(BOOT.ignored_query_tenant_id))+'</code></div>';
+  $('courseTree').innerHTML=(BOOT.courses||[]).map(c=>
+    '<div class="tree-course"><div class="tree-title">'+esc(c.title)+
+      ' <span class="muted">'+esc(c.subject)+'</span> '+chip('org')+'</div>'+
+      '<ul>'+(c.chapters||[]).map(ch=>'<li>'+esc(ch.title)+'</li>').join('')+'</ul></div>'
+  ).join('') || '<p class="muted">无课程</p>';
+  $('kpList').innerHTML=(BOOT.knowledge_points||[]).map(k=>
+    '<span class="kp">'+esc(k.name)+'</span>').join('');
+  $('matList').innerHTML=(BOOT.materials||[]).map(m=>
+    '<div class="mat"><div class="mat-head">'+chip(m.source_chip||'org')+
+      ' <span class="tag">'+esc(m.type)+'</span> <b>'+esc(m.title)+'</b></div>'+
+      '<div class="mat-body">'+esc(m.body)+'</div>'+
+      '<div class="mat-meta">知识点 <code>'+esc(m.kp_id||'-')+'</code> · 课程 <code>'+esc(m.course_id||'-')+'</code></div></div>'
+  ).join('') || '<p class="muted">无资料</p>';
+  $('qList').innerHTML='共 '+(BOOT.questions||[]).length+' 道：'+
+    (BOOT.questions||[]).map(q=>'<span class="kp">'+esc(String(q.stem).slice(0,16))+'…</span>').join('');
+
+  // 老师表单下拉 & 角色面板
+  $('fClass').innerHTML=(BOOT.classes||[]).map(c=>
+    '<option value="'+esc(c.id)+'">'+esc(c.name)+'（'+esc(c.term)+'）</option>').join('');
+  $('fKp').innerHTML=(BOOT.knowledge_points||[]).map(k=>
+    '<option value="'+esc(k.id)+'">'+esc(k.name)+'</option>').join('');
+  $('teacherCard').classList.toggle('hidden',ME.role!=='teacher');
+  $('studentCard').classList.toggle('hidden',ME.role!=='student');
+  if(ME.role==='teacher') await refreshDash();
+  if(ME.role==='student'){ await refreshInbox(); await refreshPlan(); }
+}
+
+/* ---------- 老师端 ---------- */
+$('btnPublish').onclick=async()=>{
+  const body={
+    class_id:$('fClass').value, type:$('fType').value, scope_type:'kp',
+    scope_ref_id:$('fKp').value, priority:$('fPrio').value,
+    content:$('fContent').value.trim(), expire_at:$('fDue').value
+  };
+  if(!body.content){ toast('请填写重点内容'); return; }
+  const r=await api('POST','/api/teacher/instructions',body);
+  log('发布重点 -> HTTP '+r.status,r.data);
+  if(r.status!==200){ toast('发布失败：'+(r.data.message||r.status)); return; }
+  const d=r.data, cons=(d.adjudication&&d.adjudication.constraints)||[];
+  $('publishResult').innerHTML=
+    '<div class="ok">发布成功 · 重点只进建议池（<code>'+esc(d.adjudication.apply_mode)+
+      '</code>），未直接改写任何学生计划；学生需逐条「纳入计划」。</div>'+
+    '<div class="kpis">'+
+      '<div class="kpi"><b>'+esc(d.fanout_count)+'</b><span>扇出人数</span></div>'+
+      '<div class="kpi"><b>'+(d.suggestions||[]).length+'</b><span>生成建议</span></div>'+
+      '<div class="kpi"><b>'+(d.deliveries||[]).length+'</b><span>投递记录</span></div>'+
+      '<div class="kpi"><b>'+esc(d.scope_name||'')+'</b><span>知识点</span></div>'+
+    '</div>'+
+    '<h3>三层裁决 constraints[]（用户偏好 ∩ 机构策略 ∩ 平台底线）</h3>'+
+    (cons.length? cons.map(c=>
+      '<div class="cons"><div><code>'+esc(c.key)+'</code> · 请求 '+esc(JSON.stringify(c.requested))+
+        ' → 生效 '+esc(JSON.stringify(c.effective))+' · 由 <b>'+esc(c.constrained_by)+'</b> 收紧</div>'+
+      '<div class="reason">原因：'+esc(c.reason)+'</div>'+
+      '<div class="hint2">建议：'+esc(c.action_hint)+'</div></div>'
+    ).join('') : '<p class="muted">本次无收紧项</p>')+
+    '<div class="hint">推送被策略抑制 <code>'+esc(d.push_suppressed_by_policy)+
+      '</code> ｜ 每日摘要已合并 <code>'+esc(d.digest_merged)+'</code> ｜ 裁决公式 '+esc(d.adjudication.formula)+'</div>';
+  await refreshDash();
+};
+$('btnDash').onclick=refreshDash;
+async function refreshDash(){
+  const cid=$('fClass').value?('?class_id='+encodeURIComponent($('fClass').value)):'';
+  const r=await api('GET','/api/teacher/dashboard'+cid);
+  log('班级学情看板 -> HTTP '+r.status,r.data);
+  if(r.status!==200){ $('dashResult').innerHTML='<p class="err">'+esc(r.data.message||r.status)+'</p>'; return; }
+  const d=r.data;
+  $('dashResult').innerHTML=
+    '<div class="kpis">'+
+      '<div class="kpi"><b>'+esc(d.student_count)+'</b><span>在班学生</span></div>'+
+      '<div class="kpi"><b>'+esc(d.mastery_avg)+'</b><span>平均掌握度</span></div>'+
+      '<div class="kpi"><b>'+esc(d.task_done_rate)+'</b><span>任务完成率</span></div>'+
+      '<div class="kpi"><b>'+esc(d.reminder_response_rate)+'</b><span>提醒响应率(实时)</span></div>'+
+      '<div class="kpi"><b>'+esc(d.instruction_adopt_rate)+'</b><span>重点采纳率(实时)</span></div>'+
+      '<div class="kpi"><b>'+esc(d.active_minutes_avg)+'</b><span>平均活跃(分)</span></div>'+
+    '</div>'+
+    '<div class="hint">班级：'+esc(d.class_name)+'（'+esc(d.term)+'） · 聚合层级 '+esc(d.aggregation_level)+
+      ' · 指标版本 '+esc(d.metric_version)+'</div>'+
+    '<div class="hint">薄弱点：'+esc((d.weak_kp_topn||[]).join('、')||'无')+
+      ' ｜ 脱敏学生：'+esc((d.students_masked||[]).join('、'))+'</div>'+
+    '<div class="hint">'+esc(d.data_latency)+'</div>'+
+    '<div class="privacy">隐私：private_notes_included='+esc(d.privacy.private_notes_included)+
+      ' ｜ 不含字段 '+esc((d.privacy.excluded_fields||[]).join('、'))+' ｜ '+esc(d.privacy.reason)+'</div>';
+}
+
+/* ---------- 学生端 ---------- */
+$('btnInbox').onclick=refreshInbox;
+$('btnPlan').onclick=refreshPlan;
+async function refreshInbox(){
+  const r=await api('GET','/api/student/inbox');
+  log('收件箱 -> HTTP '+r.status,{reminders:(r.data.reminders||[]).length,
+    suggestions:(r.data.suggestions||[]).length, inbox_count:r.data.inbox_count});
+  if(r.status!==200) return;
+  const d=r.data;
+  $('reminderList').innerHTML='<h3>提醒</h3>'+((d.reminders||[]).map(x=>
+    '<div class="rem"><span class="tag">'+esc(x.channel)+'</span> <b>'+esc(x.title)+'</b>'+
+    '<div class="hint">'+esc(x.digest||'')+'</div></div>').join('') || '<p class="muted">暂无提醒</p>');
+  $('sugList').innerHTML='<h3>待采纳建议（显示可解释 reason）</h3>'+((d.suggestions||[]).map(s=>
+    '<div class="sug"><div class="sug-head">'+chip('teacher')+
+      ' <span class="tag">'+esc(s.type||'')+'</span> <span class="tag">'+esc(s.priority||'')+'</span>'+
+      ' <b>'+esc(s.scope_name||'')+'</b> <span class="muted">状态 '+esc(s.status)+'</span></div>'+
+    '<div class="reason">重点内容：'+esc(s.content||'')+'</div>'+
+    '<div class="reason">裁决原因：'+((s.constraints||[]).map(c=>esc(c.reason)).join('；')||'无')+'</div>'+
+    '<div class="reason">计划 diff：'+((s.diff||[]).map(x=>esc(x.title)+'（'+esc(x.reason)+'）').join('；')||'无')+'</div>'+
+    '<button class="primary adopt" data-sid="'+esc(s.suggestion_id)+'">纳入计划</button>'+
+    '<span class="adopt-tip" id="tip-'+esc(s.suggestion_id)+'"></span></div>'
+  ).join('') || '<p class="muted">暂无待采纳建议（请先让本机构老师发布重点）</p>');
+  document.querySelectorAll('.adopt').forEach(b=>{ b.onclick=()=>adopt(b.dataset.sid); });
+}
+async function adopt(sid){
+  const r=await api('POST','/api/student/inbox/'+encodeURIComponent(sid)+'/adopt',{});
+  log('纳入计划 '+sid+' -> HTTP '+r.status,r.data);
+  const tip=$('tip-'+sid);
+  if(r.status!==200){ if(tip) tip.textContent='失败：'+(r.data.message||r.status); return; }
+  if(tip){
+    tip.textContent=r.data.already
+      ? '幂等命中：already=true，未产生新任务（'+r.data.count+' 条，与首次一致）'
+      : '已采纳：写入 '+r.data.count+' 条计划任务，来源 chip = 老师辅导(橙)';
+    tip.className='adopt-tip '+(r.data.already?'idem':'ok-text');
+  }
+  await refreshPlan();
+}
+async function refreshPlan(){
+  const r=await api('GET','/api/student/plan');
+  log('我的计划表 -> HTTP '+r.status,{count:r.data.count,teacher_items:r.data.teacher_items});
+  if(r.status!==200) return;
+  const d=r.data;
+  $('planList').innerHTML='<div class="hint">共 '+esc(d.count)+' 条，其中老师重点 '+esc(d.teacher_items)+' 条</div>'+
+    ((d.plan_items||[]).map(i=>
+      '<div class="plan">'+chip(i.source)+' <b>'+esc(i.title)+'</b>'+
+      '<div class="hint">到期 '+esc(i.due_at||'-')+' · '+esc(i.minutes)+' 分钟 · 复习 '+esc(i.review_at||'-')+
+        ' · 状态 '+esc(i.status)+'</div></div>'
+    ).join('') || '<p class="muted">计划为空</p>');
+}
+
+/* ---------- 跨机构越权测试 ---------- */
+$('btnCross').onclick=async()=>{
+  if(!TOKEN){ toast('请先登录任意账号'); return; }
+  const cfg=CROSS[TENANT.tenant_id]||{target:'t-wendu',mid:'wd-m01',name:'其他机构'};
+  const r1=await api('GET','/api/materials/'+cfg.mid);
+  const r2=await api('POST','/api/admin/try-cross-tenant',{
+    tenant_id:cfg.target+'-FORGED', target_tenant_id:cfg.target, material_id:cfg.mid
+  });
+  log('跨机构越权测试',{r1:r1.data,r2:r2.data});
+  const c1=(r1.data.constraints||[])[0]||{}, c2=(r2.data.constraints||[])[0]||{};
+  const ok=(r1.status===403 && r2.status===403);
+  $('crossResult').innerHTML=
+    '<div class="'+(ok?'ok':'err')+'"><b>'+(ok?'✔ 两次请求均被拦截，明确返回 HTTP 403':'✘ 未全部返回 403')+'</b></div>'+
+    '<ul class="hint">'+
+      '<li>① GET /api/materials/'+esc(cfg.mid)+'（'+esc(cfg.name)+' 的资料）→ <b>HTTP '+esc(r1.status)+'</b> '+esc(r1.data.error||'')+'</li>'+
+      '<li>② POST /api/admin/try-cross-tenant → <b>HTTP '+esc(r2.status)+'</b> '+esc(r2.data.error||'')+'</li>'+
+    '</ul>'+
+    '<div class="cons"><div class="reason">拦截原因①：'+esc(c1.reason||'')+'</div>'+
+      '<div class="hint2">处置建议①：'+esc(c1.action_hint||'')+'</div>'+
+      '<div class="reason">拦截原因②：'+esc(c2.reason||'')+'</div>'+
+      '<div class="hint2">处置建议②：'+esc(c2.action_hint||'')+'</div></div>'+
+    '<div class="hint">强制租户 enforced_tenant_id=<code>'+esc(r2.data.enforced_tenant_id||'')+
+      '</code> ｜ body 伪造值被忽略并回显 ignored_body_tenant_id=<code>'+esc(JSON.stringify(r2.data.ignored_body_tenant_id))+
+      '</code> ｜ 目标资料真实租户 <code>'+esc(r2.data.resource_real_tenant_id||'')+
+      '</code> ｜ RLS 等价 <code>'+esc(r2.data.rls_equivalent||'')+'</code></div>';
+};
+
+/* ---------- 初始化 ---------- */
+(function(){
+  const d=new Date(); d.setDate(d.getDate()+2);
+  $('fDue').value=d.toISOString().slice(0,10);
+  $('fUser').value='qihang-demo';
+  $('fPwd').value='trial2026';
+  log('页面就绪','点击账号一键填入并登录；演示后端同源提供 /api/* 接口');
+})();
+</script>
+</body>
+</html>

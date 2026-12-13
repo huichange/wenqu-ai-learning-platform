@@ -1,0 +1,29 @@
+# =============================================================================
+# AI 微服务镜像（FastAPI + LangGraph；MOCK 模式零密钥可跑）
+# -----------------------------------------------------------------------------
+# build.context = 项目根，可 COPY backend/ai-service。
+# 依赖：requirements.txt 中 openai/langgraph/qdrant-client 等“真实模式”依赖缺失时，
+#       服务自动降级为纯 Python 内存 Mock（MOCK_MODE=1），不影响 /health 与 mock 流式。
+# =============================================================================
+FROM python:3.11-slim
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1
+
+WORKDIR /app
+
+# 系统依赖（curl 用于 healthcheck）
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY backend/ai-service/requirements.txt ./
+RUN pip install -r requirements.txt
+
+COPY backend/ai-service/ ./
+
+EXPOSE 8921
+
+# MOCK_MODE / JWT_SECRET 等由 compose 环境变量注入；默认 MOCK_MODE=1
+CMD ["sh", "-c", "python -m uvicorn app.main:app --host 0.0.0.0 --port 8921"]

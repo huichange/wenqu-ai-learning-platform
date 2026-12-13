@@ -1,0 +1,22 @@
+# AI 学习平台 · 演示后端依赖（最小化）
+# ---------------------------------------------------------------------------
+# 演示后端 server.py 核心为「零依赖」：仅 Python 3 标准库
+# （http.server + sqlite3 + json + urllib + hashlib + secrets）。
+#
+# 以下为「跨软件接入层 / 凭据加密」模块（kms_crypto.py / integration.py）的
+# 可选依赖；缺失时该模块会显式 fail-closed（绝不用弱算法假装安全），
+# 不影响登录 / 资料 / 师生闭环 / 计费 / AI 等主链路。
+#
+# 数据安全（architecture/26 §11）：AES-256-GCM 凭据落库加密、RSA 密钥对 +
+# JWKS（LTI 1.3 工具方签名 / 验签）、RS256 JWS。生产务必注入 KMS_MASTER_SECRET。
+cryptography>=42.0
+
+# PDF 正文抽取（POST /api/materials/upload）。
+# 可选依赖：缺失时该接口对 .pdf 明确返回「服务端缺少 PDF 解析组件」，
+# TXT/Markdown/Word(.docx) 仍由标准库解析，不影响其余主链路。
+pypdf>=4.0
+
+# PDF 正文抽取（study_documents.py 精读解析）与 DOCX 安全解析（defusedxml）。
+# Dockerfile.demo 构建期硬校验 import，缺失会导致镜像构建失败。
+pypdfium2>=4.30
+defusedxml>=0.7.1

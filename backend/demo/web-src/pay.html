@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>问渠 AI 学习平台 · 套餐与支付</title>
+<style>
+  :root{--bg:#faf6f0;--card:#fffdf9;--ink:#1f1a17;--muted:#6b6058;--line:#e6ddd2;--accent:#A24B2B;--accent2:#c9663d}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 "PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+  header{display:flex;align-items:center;justify-content:space-between;padding:18px 32px;border-bottom:1px solid var(--line);background:var(--card)}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:17px}
+  .logo{width:30px;height:30px;border-radius:8px;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:15px}
+  nav a{color:var(--muted);text-decoration:none;margin-left:22px;font-size:14px}
+  nav a.on{color:var(--accent);font-weight:600}
+  main{max-width:1080px;margin:0 auto;padding:44px 24px 80px}
+  h1{font-size:30px;margin:0 0 8px;letter-spacing:.5px}
+  .sub{color:var(--muted);margin:0 0 34px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 20px;display:flex;flex-direction:column;gap:10px;transition:.18s}
+  .card:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(162,75,43,.10);border-color:var(--accent2)}
+  .card.hl{border-color:var(--accent);box-shadow:0 0 0 2px rgba(162,75,43,.10) inset}
+  .tag{align-self:flex-start;font-size:12px;background:rgba(162,75,43,.10);color:var(--accent);padding:2px 9px;border-radius:999px}
+  .price{font-size:30px;font-weight:700}
+  .price small{font-size:14px;font-weight:400;color:var(--muted)}
+  .feat{color:var(--muted);font-size:13.5px;margin:0;padding-left:16px}
+  .feat li{margin:3px 0}
+  button.buy{margin-top:auto;border:0;border-radius:10px;padding:11px;background:var(--accent);color:#fff;font-size:15px;cursor:pointer}
+  button.buy:hover{background:var(--accent2)}
+  .note{margin-top:38px;padding:16px 18px;background:var(--card);border:1px dashed var(--line);border-radius:12px;color:var(--muted);font-size:13.5px}
+  .note b{color:var(--ink)}
+  /* 支付页 */
+  .checkout{display:grid;grid-template-columns:1.2fr .8fr;gap:22px;align-items:start}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:26px 24px}
+  .kv{display:flex;justify-content:space-between;padding:11px 0;border-bottom:1px dashed var(--line);font-size:14.5px}
+  .kv:last-of-type{border-bottom:0}
+  .kv b{font-weight:600}
+  .total{font-size:26px;color:var(--accent);font-weight:700}
+  .paybtn{width:100%;margin-top:22px;border:0;border-radius:10px;padding:15px;background:#1677ff;color:#fff;font-size:16px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:9px}
+  .paybtn:hover{background:#0e63d6}
+  .alipay{width:22px;height:22px;border-radius:5px;background:#fff;color:#1677ff;display:grid;place-items:center;font-weight:700;font-size:14px}
+  .muted{color:var(--muted);font-size:13px}
+  .back{display:inline-block;margin-bottom:18px;color:var(--muted);text-decoration:none;font-size:13.5px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo">学</span> 问渠 AI 学习平台</div>
+  <nav>
+    <a href="/">学习</a>
+    <a href="/web-src/pay.html" class="on">套餐与支付</a>
+    <a href="/#ctPriceNote">计费说明</a>
+  </nav>
+</header>
+<main id="app"></main>
+
+<script>
+const CATALOG = [
+  {sku:"points_500", name:"积分加油包·500", price:5.00, unit:"/次", tag:"按量付费",
+   feat:["500 积分，1 积分 = ¥0.01","AI 解析按 token 结算","积分不过期，随时可用"], hl:false},
+  {sku:"sub_7day", name:"会员 7 日卡", price:6.9, unit:"/7天", tag:"体验档",
+   feat:["690 积分 + 全功能解锁","导出 / 下载 / 跨学期","7 天内不限次解析"], hl:false},
+  {sku:"sub_month", name:"会员月卡", price:29, unit:"/月", tag:"最受欢迎",
+   feat:["2900 积分","全功能 + 模考题库","优先使用新模型"], hl:true},
+  {sku:"sub_year", name:"会员年卡", price:299, unit:"/年", tag:"省 8.6 折",
+   feat:["34800 积分（足 12 月量）","全功能 + 全部题库","专属客服通道"], hl:false}
+];
+
+function fmt(n){ return "¥" + n.toFixed(2).replace(/\.00$/,""); }
+
+function renderPricing(){
+  document.title = "问渠 AI 学习平台 · 套餐";
+  document.getElementById("app").innerHTML = `
+    <h1>选择你的学习方案</h1>
+    <p class="sub">按量付费或订阅均可：AI 解析、精读、背诵自测、错题回收、试卷归纳全部可用。</p>
+    <div class="grid">
+      ${CATALOG.map(c=>`
+        <div class="card ${c.hl?'hl':''}">
+          <span class="tag">${c.tag}</span>
+          <div class="price">${fmt(c.price)}<small>${c.unit}</small></div>
+          <div style="font-weight:600">${c.name}</div>
+          <ul class="feat">${c.feat.map(f=>`<li>${f}</li>`).join("")}</ul>
+          <button class="buy" data-sku="${c.sku}">立即购买</button>
+        </div>`).join("")}
+    </div>
+    <div class="note">
+      <b>计费说明：</b>AI 解析按实际消耗 token 折算积分（1 积分 = ¥0.01），未用完的积分保留在账户内。
+      支付由支付宝提供，支持电脑网页与手机浏览器。订单提交后进入支付宝收银台完成付款，
+      付款成功后系统异步通知校验并入账，积分/会员权益即时生效。
+    </div>`;
+  document.querySelectorAll(".buy").forEach(b=>{
+    b.onclick = ()=> location.href = "/web-src/pay.html?checkout=1&sku=" + b.dataset.sku;
+  });
+}
+
+function renderCheckout(sku){
+  document.title = "问渠 AI 学习平台 · 确认支付";
+  const c = CATALOG.find(x=>x.sku===sku) || CATALOG[0];
+  const no = "PAY" + new Date().toISOString().slice(0,10).replace(/-/g,"") + "_" + Math.random().toString(16).slice(2,10).toUpperCase();
+  document.getElementById("app").innerHTML = `
+    <a class="back" href="/web-src/pay.html">← 返回套餐列表</a>
+    <h1>确认订单并支付</h1>
+    <p class="sub">请核对订单信息，确认无误后点击「支付宝支付」完成付款。</p>
+    <div class="checkout">
+      <div class="panel">
+        <div class="kv"><span>商品名称</span><b>${c.name}</b></div>
+        <div class="kv"><span>商户订单号</span><b>${no}</b></div>
+        <div class="kv"><span>购买数量</span><b>1</b></div>
+        <div class="kv"><span>支付方式</span><b style="color:#1677ff">支付宝（电脑网站支付）</b></div>
+        <div class="kv"><span>应付金额</span><span class="total">${fmt(c.price)}</span></div>
+        <button class="paybtn" id="pay"><span class="alipay">支</span> 支付宝支付</button>
+        <p class="muted" style="margin:14px 0 0">点击后将跳转至支付宝收银台，支持余额、余额宝与银行卡付款。</p>
+      </div>
+      <div class="panel">
+        <div style="font-weight:600;margin-bottom:12px">订单包含</div>
+        <ul class="feat" style="padding-left:18px">${c.feat.map(f=>`<li>${f}</li>`).join("")}</ul>
+        <div class="muted" style="margin-top:18px;padding-top:16px;border-top:1px dashed var(--line)">
+          收款方：问渠 AI 学习平台（个体工商户）<br>
+          付款成功后权益自动到账，可在「我的 - 账户余额」查看。
+        </div>
+      </div>
+    </div>`;
+  document.getElementById("pay").onclick = async ()=>{
+    const btn = document.getElementById("pay");
+    btn.disabled = true; btn.textContent = "正在创建支付宝订单…";
+    try{
+      const r = await fetch("/api/pay/orders", {method:"POST",headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({sku:c.sku, quantity:1})});
+      const j = await r.json();
+      if(j && j.order && j.order.pay_url){ location.href = j.order.pay_url; return; }
+      throw new Error((j && (j.message||j.error)) || "下单失败");
+    }catch(e){
+      btn.disabled = false; btn.innerHTML = '<span class="alipay">支</span> 支付宝支付';
+      alert("创建订单失败：" + e.message);
+    }
+  };
+}
+
+const q = new URLSearchParams(location.search);
+if(q.get("checkout")==="1") renderCheckout(q.get("sku")); else renderPricing();
+</script>
+</body>
+</html>

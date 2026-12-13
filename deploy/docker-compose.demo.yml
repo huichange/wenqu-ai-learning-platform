@@ -1,0 +1,68 @@
+# =============================================================================
+# AI 学习平台 · 一期「产品体验站」一键部署（单容器 · 零外部依赖）
+# -----------------------------------------------------------------------------
+# 定位：把「主原型 index.html + demo.html + 全部 /api/*」打包成单进程，
+#       是当前【唯一与前端契约完全一致、可上线】的切片（见 deploy/README.md §1）。
+#
+# 与 docker-compose.yml（postgres/redis/nestjs/ai-service/nginx 五服务）的关系：
+#   · docker-compose.yml 面向「真实后端 P1」的最终形态；其 nestjs 端点未齐、
+#     API 契约（/auth/login、/bootstrap，无 /api 前缀）与前端 /api/* 不一致，
+#     【尚未】到可切换上线的程度。
+#   · 本文件是【先上线】路径：一条命令拉起，浏览器直接访问即可完整体验。
+#
+# 数据说明：数据存于容器内 SQLite（backend/demo/demo.db），启动幂等建表灌种子、
+#           不删库。演示/试用可无卷；如需保留写入，挂载 volume 到 /app/demo.db。
+# =============================================================================
+
+name: ai-learning-demo
+
+services:
+  demo:
+    build:
+      context: ..
+      dockerfile: deploy/docker/Dockerfile.demo
+    restart: unless-stopped
+    environment:
+      SESSION_SECRET: ${SESSION_SECRET:?Set a persistent random session signing key of at least 32 bytes}
+      PORT: "8899"
+      HOST: "0.0.0.0"
+      TZ: "Asia/Shanghai"
+      # v4.71.5：0 = 禁用演示数据种子（清空虚拟数据后保持空库，仅建表结构）
+      DEMO_SEED: "0"
+      # ★ 数据安全：凭据加密主密钥（>=32 字节强随机）。未注入则回退进程内随机
+      #   密钥并告警（仅演示可用，重启后已加密凭据不可解）。生产务必注入。
+      KMS_MASTER_SECRET: ${KMS_MASTER_SECRET:-}
+      # 接真实 LLM（可选；留空则 llm_gateway 走确定性 mock 降级，主链路不受影响）
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      # AI 助手「联网补充」：Tavily 搜索密钥。留空则明确降级为 not_configured，
+      # 前端显示「未联网 · 检索服务未配置」，不会静默假装联网。
+      # 只在用户主动打开「联网补充」开关且本次提问时才外发查询。
+      WEB_SEARCH_API_KEY: ${WEB_SEARCH_API_KEY:-}
+      # v4.73：支付宝真实支付通道（PAY_PROVIDER=alipay 启用；mock 为默认本地模拟闭环）。
+      #   密钥只经 deploy/.env 注入（.gitignore 已覆盖），绝不入仓库 / 前端 / 日志。
+      PAY_PROVIDER: ${PAY_PROVIDER:-mock}
+      ALIPAY_APP_ID: ${ALIPAY_APP_ID:-}
+      ALIPAY_PRIVATE_KEY: ${ALIPAY_PRIVATE_KEY:-}
+      ALIPAY_PUBLIC_KEY: ${ALIPAY_PUBLIC_KEY:-}
+      ALIPAY_GATEWAY: ${ALIPAY_GATEWAY:-}
+      ALIPAY_NOTIFY_URL: ${ALIPAY_NOTIFY_URL:-}
+      ALIPAY_RETURN_URL: ${ALIPAY_RETURN_URL:-}
+      ALIPAY_SELLER_ID: ${ALIPAY_SELLER_ID:-}
+    ports:
+      - "${DEMO_PORT:-8899}:8899"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8899/api/health >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+    # 如需保留写入数据（发重点/采纳/计费等跨重启），取消下面注释挂载卷：
+    # volumes:
+    #   - demo_data:/app/data
+    #   （同时需将 server.py 的 DB_PATH 指向 /app/data，见 backend/demo/README.md §5）
+
+# volumes:
+#   demo_data:

@@ -1,0 +1,17 @@
+# =============================================================================
+# 前端静态镜像（nginx 托管单文件原型）
+# -----------------------------------------------------------------------------
+# build.context = 项目根，COPY 项目根 index.html 与 backend/demo/demo.html 入 nginx 默认目录。
+# 反代规则由挂载的 deploy/nginx.conf 提供（compose 中 volumes 挂载 ./nginx.conf）。
+# =============================================================================
+FROM nginx:1.27-alpine
+
+# 清理默认站点，避免冲突
+RUN rm -f /etc/nginx/conf.d/default.conf
+
+# 前端静态资源
+COPY index.html /usr/share/nginx/html/index.html
+COPY backend/demo/demo.html /usr/share/nginx/html/demo.html
+
+# nginx.conf 由 compose 运行时挂载（只读），此处不内联，便于热改配置。
+EXPOSE 80

@@ -1,0 +1,12 @@
+﻿# 不提交任何真实配置与运行时数据
+.env
+*.db
+*.sqlite
+__pycache__/
+*.pyc
+.pytest_cache/
+_chunks/
+_store/
+.venv/
+node_modules/
+*.log

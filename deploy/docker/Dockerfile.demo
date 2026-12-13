@@ -1,0 +1,43 @@
+# =============================================================================
+# 演示后端镜像（产品体验站 · 一期主发布单元）
+# -----------------------------------------------------------------------------
+# 职责：单进程同时托管「主原型 index.html（/、/index.html、/prototype）+
+#       demo.html + 全部 /api/*」；数据为内嵌 SQLite（每次启动重置干净种子）。
+# 说明：这是与前端 index.html 契约【完全一致】的后端（/api/login、/api/bootstrap、
+#       /api/materials、/api/teacher/*、/api/student/*、/api/billing/*、/api/ai/*、
+#       /api/pay/*、/api/import/*、/api/integration/*），是当前唯一可上线切片。
+#       NestJS（Dockerfile.nestjs）为后续「真实后端 P1」，API 契约不同、端点未齐，
+#       不与本期前端直连。
+# =============================================================================
+FROM python:3.12-slim
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1
+
+WORKDIR /app
+
+# 系统依赖：curl 用于健康检查；时区信息便于自然日（UTC+8）口径
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl tzdata \
+    && rm -rf /var/lib/apt/lists/*
+
+# 同时安装凭据加密和精读文档解析依赖；构建时确认 PDF 原生库可加载。
+COPY backend/demo/requirements.txt ./
+RUN pip install -r requirements.txt && python -c "import pypdfium2, defusedxml.ElementTree"
+
+# 源码（server.py 内嵌种子 + 全部 /api/* + 静态托管）
+COPY backend/demo/ ./
+# 主原型单文件（server.py 的 /、/index.html、/prototype 路由返回它）
+COPY index.html ./
+# 清除本地开发残留的运行时产物，保证容器首次启动重建干净种子/存储
+RUN rm -rf demo.db _store _chunks
+
+# ★ 数据安全：KMS 主密钥从环境变量注入（>=32 字节）；未注入则回退进程内随机密钥
+#   并告警（仅演示可用，重启后旧密文不可解）。
+ENV KMS_MASTER_SECRET=""
+
+EXPOSE 8899
+
+# --host 0.0.0.0 使容器外可访问；生产经网关/TLS 暴露
+CMD ["python", "server.py", "--port", "8899", "--host", "0.0.0.0"]

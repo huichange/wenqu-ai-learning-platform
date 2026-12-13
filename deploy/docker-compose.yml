@@ -1,0 +1,186 @@
+# =============================================================================
+# AI 学习平台 · 生产化部署编排（面向用户云端主机）
+# -----------------------------------------------------------------------------
+# 本机（Windows 开发机）无 Docker，故本文件由人工核对结构，未执行 `docker compose config`。
+# 结构自洽：5 个服务、healthcheck、依赖顺序、卷、环境变量引用 .env。
+#
+# 构建上下文约定（受「只新建 deploy/ 与 scripts/」约束）：
+#   - 所有 build.context 指向项目根（compose 文件所在目录的上级 `..`），
+#     因此 Dockerfile 可 COPY backend/* 与 index.html，且 Dockerfile 本身位于 deploy/docker/。
+#   - 这样无需在 backend/* 内新建任何文件，全部新增文件都收敛在 deploy/ 与 scripts/。
+#
+# 租户铁律：任何服务都【不】从请求头 / 查询串 / 请求体读取 tenant_id；
+#   租户真值只来自 JWT（HS256，nestjs 与 ai-service 共用同一 JWT_SECRET）。
+#   ⚠️ 下面的 JWT_SECRET 在 nestjs 与 ai-service 两处 MUST 为同一值（见 .env.example）。
+# =============================================================================
+
+name: ai-learning-platform
+
+services:
+
+  # ---------------------------------------------------------------------------
+  # 1) PostgreSQL 16（主库 + pgvector 待生产启用）
+  # ---------------------------------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      TZ: ${TZ:-Asia/Shanghai}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"   # 仅调试暴露；生产建议注释掉，仅内部网络访问
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    networks: [appnet]
+    stop_grace_period: 20s
+
+  # ---------------------------------------------------------------------------
+  # 2) Redis 7（队列 / 会话缓存 / 限流）
+  # ---------------------------------------------------------------------------
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD}"]
+    volumes:
+      - redis_data:/data
+    ports:
+      - "${REDIS_PORT:-6379}:6379"       # 仅调试暴露；生产建议注释掉
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a $$REDIS_PASSWORD ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks: [appnet]
+
+  # ---------------------------------------------------------------------------
+  # 3) NestJS 后端（BFF / 租户隔离 / 鉴权 / CRUD / Prisma）
+  # ---------------------------------------------------------------------------
+  nestjs:
+    build:
+      context: ..
+      dockerfile: deploy/docker/Dockerfile.nestjs
+    restart: unless-stopped
+    environment:
+      NODE_ENV: ${NODE_ENV:-production}
+      PORT: 3000
+      TZ: ${TZ:-Asia/Shanghai}
+      # ── 数据库连接（容器内通过服务名 postgres 访问）──
+      DATABASE_URL: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public"
+      REDIS_URL: "redis://:${REDIS_PASSWORD}@redis:6379"
+      # ── JWT（★ 必须与 ai-service 的 JWT_SECRET 完全一致）──
+      JWT_SECRET: ${JWT_SECRET}
+      REFRESH_TOKEN_SECRET: ${REFRESH_TOKEN_SECRET}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
+      ACTIVATION_TICKET_TTL_SECONDS: ${ACTIVATION_TICKET_TTL_SECONDS:-600}
+      # ── LLM / 嵌入（生产填真实 key；空则为占位，AI 相关接口会在应用层降级）──
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-placeholder-chat}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-placeholder-embed}
+      VECTOR_DIM: ${VECTOR_DIM:-1536}
+      # ── 额度（试用默认）──
+      QUOTA_DOC_PARSE_DAILY: ${QUOTA_DOC_PARSE_DAILY:-1}
+      QUOTA_ASK_DAILY: ${QUOTA_ASK_DAILY:-1}
+      TRIAL_AI_DAILY_CAP: ${TRIAL_AI_DAILY_CAP:-20}
+      TRIAL_DEFAULT_DAYS: ${TRIAL_DEFAULT_DAYS:-14}
+      TRIAL_SEAT_LIMIT: ${TRIAL_SEAT_LIMIT:-100}
+      # ── 安全 / 运行 ──
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
+      RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-100}
+      RATE_LIMIT_WINDOW_SECONDS: ${RATE_LIMIT_WINDOW_SECONDS:-60}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      # 注意：此处绝不出现任何 TENANT_* 环境变量。
+    ports:
+      - "${NESTJS_PORT:-3000}:3000"      # 调试用；生产可仅经 nginx 暴露
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:3000/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+    networks: [appnet]
+
+  # ---------------------------------------------------------------------------
+  # 4) AI 微服务（FastAPI + LangGraph；MOCK 模式零密钥可跑）
+  # ---------------------------------------------------------------------------
+  ai-service:
+    build:
+      context: ..
+      dockerfile: deploy/docker/Dockerfile.aiservice
+    restart: unless-stopped
+    environment:
+      # ── JWT（★ 必须与 nestjs 的 JWT_SECRET 完全一致，否则跨服务验签失败）──
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      # ── 模式开关：1=Mock（无密钥可跑 /health 与流式）；0=真实 LLM+向量库 ──
+      MOCK_MODE: ${MOCK_MODE:-1}
+      # ── LLM / 嵌入（MOCK_MODE=1 时可全空）──
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      EMBED_MODEL: ${EMBED_MODEL:-text-embedding-3-small}
+      EMBED_API_KEY: ${EMBED_API_KEY:-}
+      EMBED_BASE_URL: ${EMBED_BASE_URL:-}
+      # ── Qdrant（可空，空则内存 Mock；与生产 pgvector 适配层对接见 README）──
+      QDRANT_HOST: ${QDRANT_HOST:-}
+      QDRANT_API_KEY: ${QDRANT_API_KEY:-}
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-learning_knowledge_base}
+      # ── 运维 ──
+      CORS_ORIGINS: ${CORS_ORIGINS:-*}
+      PORT: 8921
+    ports:
+      - "${AI_SERVICE_PORT:-8921}:8921"
+    depends_on: []                      # MOCK 模式不依赖外部；真实模式可在 .env 启用 Qdrant 后补充
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:8921/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks: [appnet]
+
+  # ---------------------------------------------------------------------------
+  # 5) frontend-nginx（托管前端静态 + 反代 /api→nestjs、/ai→ai-service）
+  # ---------------------------------------------------------------------------
+  frontend-nginx:
+    build:
+      context: ..
+      dockerfile: deploy/docker/Dockerfile.frontend
+    restart: unless-stopped
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro    # 挂载自定义配置（只读）
+    ports:
+      - "${NGINX_PORT:-8080}:80"
+    depends_on:
+      nestjs:
+        condition: service_healthy
+      ai-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://localhost/ >/dev/null 2>&1 || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    networks: [appnet]
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  appnet:
+    driver: bridge
